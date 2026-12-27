@@ -2,7 +2,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="SHAKUNI LUDO"
+        android:label="PRAVEEN TECH"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true">
 
@@ -16,8 +16,5 @@
             </intent-filter>
 
         </activity>
-
     </application>
-
 </manifest>
-

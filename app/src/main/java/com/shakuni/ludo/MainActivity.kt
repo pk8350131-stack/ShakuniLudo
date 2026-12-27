@@ -6,16 +6,18 @@ import android.os.Handler
 import android.os.Looper
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.view.*
 import android.widget.*
 import kotlin.random.Random
-import kotlin.math.abs
 import kotlin.math.hypot
 
 class MainActivity : Activity() {
 
-    private val gold = Color.rgb(225, 183, 85)
-    private val dark = Color.rgb(15, 13, 21)
+    private val gold = Color.rgb(230, 190, 95)
+    private val dark = Color.rgb(13, 11, 19)
+    private val panel = Color.rgb(31, 26, 39)
 
     private val colors = intArrayOf(
         Color.rgb(220, 55, 65),
@@ -28,24 +30,7 @@ class MainActivity : Activity() {
     private val starts = intArrayOf(1, 14, 27, 40)
     private val safe = setOf(1, 9, 14, 22, 27, 35, 40, 48)
 
-    private lateinit var root: LinearLayout
-    private lateinit var board: BoardView
-    private lateinit var status: TextView
-    private lateinit var diceLabel: TextView
-
-    private val handler = Handler(Looper.getMainLooper())
-    private var playerCount = 2
-    private var vsComputer = true
-    private var turn = 0
-    private var dice = 0
-    private var pendingRoll = false
-    private var gameOver = false
-    private var computerThinking = false
-
-    // -1 = yard, 0..50 = track, 51..55 = home lane, 56 = finished
-    private var tokens = Array(4) { IntArray(4) { -1 } }
-
-    private val track = buildList {
+    private val track = buildList<Pair<Int, Int>> {
         for (c in 0..13) add(0 to c)
         for (r in 1..13) add(r to 13)
         for (c in 12 downTo 0) add(13 to c)
@@ -66,80 +51,120 @@ class MainActivity : Activity() {
         listOf(10f to 2f, 10f to 4f, 12f to 2f, 12f to 4f)
     )
 
+    private lateinit var status: TextView
+    private lateinit var diceLabel: TextView
+    private lateinit var board: BoardView
+    private lateinit var shakuniButton: TextView
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 55)
+
+    private var playerCount = 2
+    private var vsComputer = true
+    private var turn = 0
+    private var dice = 0
+    private var pendingRoll = false
+    private var gameOver = false
+    private var computerThinking = false
+
+    private var shakuniEnabled = false
+    private var chosenDice = 6
+
+    // -1 yard, 0..50 track, 51..55 home lane, 56 finished
+    private var tokens = Array(4) { IntArray(4) { -1 } }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = dark
         window.navigationBarColor = dark
+        window.decorView.systemUiVisibility = 0
         showHome()
     }
 
-    private fun makeText(value: String, size: Float, color: Int = Color.WHITE) =
-        TextView(this).apply {
-            text = value
-            textSize = size
-            setTextColor(color)
-            gravity = Gravity.CENTER
-            setPadding(8, 10, 8, 10)
-            typeface = Typeface.create("serif", Typeface.BOLD)
-        }
+    private fun text(
+        value: String,
+        size: Float,
+        color: Int = Color.WHITE
+    ) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+        gravity = Gravity.CENTER
+        typeface = Typeface.create("serif", Typeface.BOLD)
+        setPadding(8, 9, 8, 9)
+    }
 
-    private fun makeButton(value: String, action: () -> Unit) =
-        makeText(value, 17f, gold).apply {
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(35, 30, 42))
+    private fun button(value: String, action: () -> Unit) =
+        text(value, 16f, gold).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(
+                    Color.rgb(48, 37, 45),
+                    Color.rgb(25, 21, 32)
+                )
+            ).apply {
+                cornerRadius = 20f
                 setStroke(2, gold)
-                cornerRadius = 18f
             }
-            setOnClickListener { action() }
+            setOnClickListener {
+                tone.startTone(ToneGenerator.TONE_PROP_BEEP, 100)
+                action()
+            }
         }
 
     private fun params() = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT
-    ).apply { setMargins(0, 6, 0, 6) }
+    ).apply {
+        setMargins(0, 5, 0, 5)
+    }
 
     private fun screen() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
-        setPadding(14, 12, 14, 12)
+        setPadding(12, 8, 12, 8)
         setBackgroundColor(dark)
     }
 
     private fun showHome() {
         val layout = screen()
-        layout.addView(makeText("♛", 72f, gold))
-        layout.addView(makeText("SHAKUNI LUDO", 31f, gold))
-        layout.addView(makeText("THE ROYAL BOARD GAME", 14f))
 
-        layout.addView(makeButton("🤖 PLAY VS COMPUTER") {
+        layout.addView(text("♛", 65f, gold))
+        layout.addView(text("PRAVEEN TECH", 31f, gold))
+        layout.addView(text("ROYAL LUDO EDITION", 14f))
+        layout.addView(text("━━━━━━━━━━━━━━━━", 14f, gold))
+
+        layout.addView(button("🤖  PLAY VS SHAKUNI AI") {
             playerCount = 2
             vsComputer = true
             startGame()
         }, params())
 
-        layout.addView(makeButton("♟ TWO PLAYERS") {
+        layout.addView(button("♟  TWO PLAYERS") {
             playerCount = 2
             vsComputer = false
             startGame()
         }, params())
 
-        layout.addView(makeButton("♟ THREE PLAYERS") {
+        layout.addView(button("♟  THREE PLAYERS") {
             playerCount = 3
             vsComputer = false
             startGame()
         }, params())
 
-        layout.addView(makeButton("♟ FOUR PLAYERS") {
+        layout.addView(button("♟  FOUR PLAYERS") {
             playerCount = 4
             vsComputer = false
             startGame()
         }, params())
 
-        layout.addView(makeText("ROYAL EDITION • 2026", 12f, gold))
+        layout.addView(text("♛ STRATEGY • ROYAL • VICTORY ♛", 12f, gold))
         setContentView(layout)
     }
 
     private fun startGame() {
+        handler.removeCallbacksAndMessages(null)
+
         tokens = Array(4) { IntArray(4) { -1 } }
         turn = 0
         dice = 0
@@ -149,33 +174,99 @@ class MainActivity : Activity() {
 
         val layout = screen()
 
-        layout.addView(makeText("♛ SHAKUNI LUDO ♛", 24f, gold))
+        layout.addView(text("♛ PRAVEEN TECH ♛", 23f, gold))
 
-        status = makeText("RED PLAYER TURN", 15f, gold)
+        status = text("RED PLAYER TURN", 14f, gold)
         layout.addView(status)
 
         board = BoardView()
         layout.addView(
             board,
             LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
             )
         )
 
-        diceLabel = makeText("🎲  -", 29f, gold)
+        diceLabel = text("🎲  -", 29f, gold)
         layout.addView(diceLabel)
 
-        layout.addView(makeButton("🎲 ROLL DICE") {
+        shakuniButton = button("♛ SHAKUNI MODE: OFF") {
+            shakuniEnabled = !shakuniEnabled
+            updateShakuniControls()
+            board.invalidate()
+        }
+        layout.addView(shakuniButton, params())
+
+        val diceRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+
+        for (number in 1..6) {
+            val item = text("$number", 17f, gold)
+            item.background = diceBackground(number == chosenDice)
+            item.setOnClickListener {
+                chosenDice = number
+                updateShakuniControls()
+            }
+            diceRow.addView(
+                item,
+                LinearLayout.LayoutParams(0, 48, 1f).apply {
+                    setMargins(3, 2, 3, 2)
+                }
+            )
+        }
+
+        layout.addView(diceRow)
+        layout.addView(
+            text("SELECT YOUR DICE NUMBER • PLAYER RED", 10f, gold)
+        )
+
+        layout.addView(button("🎲  ROLL DICE") {
             rollDice()
         }, params())
 
-        layout.addView(makeButton("🏠 HOME") {
+        layout.addView(button("⌂  HOME") {
             handler.removeCallbacksAndMessages(null)
+            computerThinking = false
             showHome()
         }, params())
 
         setContentView(layout)
+        updateShakuniControls()
         updateStatus()
+    }
+
+    private fun diceBackground(selected: Boolean) =
+        GradientDrawable().apply {
+            cornerRadius = 12f
+            setColor(if (selected) Color.rgb(91, 65, 27) else panel)
+            setStroke(if (selected) 3 else 1, gold)
+        }
+
+    private fun updateShakuniControls() {
+        shakuniButton.text =
+            if (shakuniEnabled) "♛ SHAKUNI MODE: ON"
+            else "♛ SHAKUNI MODE: OFF"
+
+        shakuniButton.background = GradientDrawable().apply {
+            cornerRadius = 20f
+            setColor(if (shakuniEnabled) Color.rgb(75, 48, 19) else panel)
+            setStroke(2, gold)
+        }
+
+        // Refresh dice selector row.
+        val layout = shakuniButton.parent as LinearLayout
+        val rowIndex = layout.indexOfChild(shakuniButton) + 1
+        val row = layout.getChildAt(rowIndex) as? LinearLayout
+        if (row != null) {
+            for (i in 0..5) {
+                val item = row.getChildAt(i) as TextView
+                item.background = diceBackground(i + 1 == chosenDice)
+            }
+        }
     }
 
     private fun legalTokens(player: Int, value: Int): List<Int> {
@@ -190,9 +281,21 @@ class MainActivity : Activity() {
         if (gameOver || pendingRoll || computerThinking) return
         if (vsComputer && turn == 1) return
 
-        dice = Random.nextInt(1, 7)
+        // Shakuni custom dice applies ONLY to player RED.
+        dice = if (turn == 0 && shakuniEnabled) {
+            chosenDice
+        } else {
+            Random.nextInt(1, 7)
+        }
+
         pendingRoll = true
         diceLabel.text = "🎲  $dice"
+        diceLabel.animate()
+            .rotationBy(360f)
+            .setDuration(350)
+            .start()
+
+        tone.startTone(ToneGenerator.TONE_PROP_BEEP, 160)
 
         val legal = legalTokens(turn, dice)
 
@@ -201,9 +304,11 @@ class MainActivity : Activity() {
             pendingRoll = false
 
             handler.postDelayed({
-                if (!gameOver && dice != 6) nextTurn()
-                else updateStatus()
-            }, 900)
+                if (!gameOver) {
+                    if (dice != 6) nextTurn()
+                    else updateStatus()
+                }
+            }, 800)
             return
         }
 
@@ -225,8 +330,8 @@ class MainActivity : Activity() {
         tokens[player][index] =
             if (oldStep == -1) 0 else oldStep + rolled
 
-        var captured = false
         val newStep = tokens[player][index]
+        var captured = false
 
         if (newStep in 0..50) {
             val landing = (starts[player] + newStep) % 52
@@ -236,13 +341,13 @@ class MainActivity : Activity() {
                     if (opponent == player) continue
 
                     for (t in 0..3) {
-                        val opponentStep = tokens[opponent][t]
+                        val enemyStep = tokens[opponent][t]
 
-                        if (opponentStep in 0..50) {
-                            val opponentPosition =
-                                (starts[opponent] + opponentStep) % 52
+                        if (enemyStep in 0..50) {
+                            val enemyPosition =
+                                (starts[opponent] + enemyStep) % 52
 
-                            if (opponentPosition == landing) {
+                            if (enemyPosition == landing) {
                                 tokens[opponent][t] = -1
                                 captured = true
                             }
@@ -257,7 +362,8 @@ class MainActivity : Activity() {
 
         if (tokens[player].all { it == 56 }) {
             gameOver = true
-            status.text = "👑 ${names[player]} WINS!"
+            status.text = "♛ ${names[player]} WINS! ♛"
+            tone.startTone(ToneGenerator.TONE_PROP_ACK, 500)
             Toast.makeText(
                 this,
                 "${names[player]} WINS!",
@@ -283,15 +389,19 @@ class MainActivity : Activity() {
 
     private fun nextTurn() {
         if (gameOver) return
+
         turn = (turn + 1) % playerCount
         pendingRoll = false
         updateStatus()
 
-        if (vsComputer && turn == 1) startComputerTurn()
+        if (vsComputer && turn == 1) {
+            startComputerTurn()
+        }
     }
 
     private fun updateStatus() {
         if (gameOver) return
+
         status.text = if (vsComputer && turn == 1) {
             "🤖 SHAKUNI AI TURN"
         } else {
@@ -311,9 +421,15 @@ class MainActivity : Activity() {
                 return@postDelayed
             }
 
+            // AI and opponents always use random dice.
             dice = Random.nextInt(1, 7)
             pendingRoll = true
             diceLabel.text = "🎲  $dice"
+
+            diceLabel.animate()
+                .rotationBy(360f)
+                .setDuration(350)
+                .start()
 
             val legal = legalTokens(1, dice)
 
@@ -324,25 +440,31 @@ class MainActivity : Activity() {
                 if (dice != 6) {
                     nextTurn()
                 } else {
-                    updateStatus()
-                    startComputerTurn()
+                    handler.postDelayed({
+                        startComputerTurn()
+                    }, 600)
                 }
                 return@postDelayed
             }
 
             val chosen = legal.maxByOrNull { token ->
                 val step = tokens[1][token]
-                var score: Double = if (step == -1) 20.0 else step.toDouble()
+                var score: Double =
+                    if (step == -1) 20.0 else step.toDouble()
 
-                if (step >= 0 && step + dice == 56) score += 1000.0
+                if (step >= 0 && step + dice == 56) {
+                    score += 1000.0
+                }
 
                 val nextStep = if (step == -1) 0 else step + dice
 
                 if (nextStep in 0..50) {
                     val landing = (starts[1] + nextStep) % 52
+
                     if (landing !in safe) {
                         for (t in 0..3) {
                             val enemy = tokens[0][t]
+
                             if (enemy in 0..50 &&
                                 (starts[0] + enemy) % 52 == landing
                             ) {
@@ -356,14 +478,16 @@ class MainActivity : Activity() {
 
             computerThinking = false
             moveToken(chosen)
-        }, 1100)
+        }, 1000)
     }
 
-    private fun tokenPosition(player: Int, token: Int): Pair<Float, Float> {
+    private fun tokenPosition(
+        player: Int,
+        token: Int
+    ): Pair<Float, Float> {
         val step = tokens[player][token]
 
         if (step == -1) return yards[player][token]
-
         if (step == 56) return 7f to 7f
 
         if (step in 51..55) {
@@ -377,26 +501,34 @@ class MainActivity : Activity() {
     }
 
     inner class BoardView : View(this@MainActivity) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        private var boardLeft = 0f
-        private var boardTop = 0f
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var left = 0f
+        private var top = 0f
         private var cell = 0f
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
 
             val side = minOf(width, height).toFloat()
+            if (side <= 0f) return
+
             cell = side / 15f
-            boardLeft = (width - side) / 2f
-            boardTop = (height - side) / 2f
+            left = (width - side) / 2f
+            top = (height - side) / 2f
 
             canvas.drawColor(dark)
 
-            p.color = Color.WHITE
+            paint.color = gold
             canvas.drawRoundRect(
-                boardLeft, boardTop,
-                boardLeft + side, boardTop + side,
-                12f, 12f, p
+                left - 2, top - 2,
+                left + side + 2, top + side + 2,
+                12f, 12f, paint
+            )
+
+            paint.color = Color.rgb(35, 29, 40)
+            canvas.drawRoundRect(
+                left, top, left + side, top + side,
+                10f, 10f, paint
             )
 
             drawBase(canvas, 0, 0, colors[0])
@@ -406,68 +538,64 @@ class MainActivity : Activity() {
 
             for (i in track.indices) {
                 val (r, c) = track[i]
-                p.color = when (i) {
-                    in 0..12 -> Color.rgb(245, 220, 220)
-                    in 13..25 -> Color.rgb(220, 245, 225)
-                    in 26..38 -> Color.rgb(220, 230, 250)
-                    else -> Color.rgb(250, 240, 205)
+
+                paint.color = when {
+                    i in safe -> Color.rgb(244, 205, 112)
+                    i in 0..12 -> Color.rgb(255, 224, 224)
+                    i in 13..25 -> Color.rgb(220, 250, 225)
+                    i in 26..38 -> Color.rgb(220, 230, 255)
+                    else -> Color.rgb(255, 242, 205)
                 }
 
-                if (i in safe) p.color = Color.rgb(245, 215, 125)
-
                 canvas.drawRect(
-                    boardLeft + c * cell,
-                    boardTop + r * cell,
-                    boardLeft + (c + 1) * cell,
-                    boardTop + (r + 1) * cell,
-                    p
+                    left + c * cell,
+                    top + r * cell,
+                    left + (c + 1) * cell,
+                    top + (r + 1) * cell,
+                    paint
                 )
 
-                p.color = Color.LTGRAY
-                p.style = Paint.Style.STROKE
-                p.strokeWidth = 1f
-                canvas.drawRect(
-                    boardLeft + c * cell,
-                    boardTop + r * cell,
-                    boardLeft + (c + 1) * cell,
-                    boardTop + (r + 1) * cell,
-                    p
-                )
-                p.style = Paint.Style.FILL
-            }
+                paint.color = Color.rgb(95, 85, 85)
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 1f
 
-            for (player in 0 until 4) {
-                for ((r, c) in lanes[player]) {
-                    p.color = colors[player]
-                    canvas.drawRect(
-                        boardLeft + c * cell,
-                        boardTop + r * cell,
-                        boardLeft + (c + 1) * cell,
-                        boardTop + (r + 1) * cell,
-                        p
+                canvas.drawRect(
+                    left + c * cell,
+                    top + r * cell,
+                    left + (c + 1) * cell,
+                    top + (r + 1) * cell,
+                    paint
+                )
+
+                paint.style = Paint.Style.FILL
+
+                if (i in safe) {
+                    paint.color = Color.rgb(120, 80, 20)
+                    paint.textSize = cell * 0.45f
+                    paint.textAlign = Paint.Align.CENTER
+                    canvas.drawText(
+                        "★",
+                        left + (c + 0.5f) * cell,
+                        top + (r + 0.68f) * cell,
+                        paint
                     )
                 }
             }
 
-            p.color = gold
-            canvas.drawRect(
-                boardLeft + 6 * cell,
-                boardTop + 6 * cell,
-                boardLeft + 9 * cell,
-                boardTop + 9 * cell,
-                p
-            )
+            for (player in 0..3) {
+                for ((r, c) in lanes[player]) {
+                    paint.color = colors[player]
+                    canvas.drawRect(
+                        left + c * cell,
+                        top + r * cell,
+                        left + (c + 1) * cell,
+                        top + (r + 1) * cell,
+                        paint
+                    )
+                }
+            }
 
-            p.color = Color.BLACK
-            p.textSize = cell * 0.65f
-            p.textAlign = Paint.Align.CENTER
-            canvas.drawText(
-                "♛",
-                boardLeft + 7.5f * cell,
-                boardTop + 8f * cell,
-                p
-            )
-
+            drawCenter(canvas)
             drawTokens(canvas)
         }
 
@@ -477,29 +605,61 @@ class MainActivity : Activity() {
             col: Int,
             color: Int
         ) {
-            p.color = color
-            canvas.drawRect(
-                boardLeft + col * cell,
-                boardTop + row * cell,
-                boardLeft + (col + 4) * cell,
-                boardTop + (row + 4) * cell,
-                p
+            paint.color = color
+            canvas.drawRoundRect(
+                left + col * cell,
+                top + row * cell,
+                left + (col + 4) * cell,
+                top + (row + 4) * cell,
+                10f, 10f, paint
             )
 
-            p.color = Color.WHITE
+            paint.color = Color.rgb(247, 240, 220)
             canvas.drawRoundRect(
-                boardLeft + (col + 0.5f) * cell,
-                boardTop + (row + 0.5f) * cell,
-                boardLeft + (col + 3.5f) * cell,
-                boardTop + (row + 3.5f) * cell,
-                12f, 12f, p
+                left + (col + 0.45f) * cell,
+                top + (row + 0.45f) * cell,
+                left + (col + 3.55f) * cell,
+                top + (row + 3.55f) * cell,
+                9f, 9f, paint
             )
+
+            paint.color = color
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2f
+            canvas.drawRoundRect(
+                left + (col + 0.45f) * cell,
+                top + (row + 0.45f) * cell,
+                left + (col + 3.55f) * cell,
+                top + (row + 3.55f) * cell,
+                9f, 9f, paint
+            )
+            paint.style = Paint.Style.FILL
+        }
+
+        private fun drawCenter(canvas: Canvas) {
+            val cx = left + 7.5f * cell
+            val cy = top + 7.5f * cell
+
+            paint.color = gold
+            canvas.drawCircle(cx, cy, cell * 1.45f, paint)
+
+            paint.color = Color.rgb(30, 23, 32)
+            canvas.drawCircle(cx, cy, cell * 1.25f, paint)
+
+            paint.color = gold
+            paint.textAlign = Paint.Align.CENTER
+            paint.textSize = cell * 1.1f
+            paint.typeface = Typeface.create("serif", Typeface.BOLD)
+
+            canvas.drawText("♛", cx, cy + cell * 0.35f, paint)
         }
 
         private fun drawTokens(canvas: Canvas) {
             val offsets = arrayOf(
-                0f to 0f, 0.18f to 0f,
-                0f to 0.18f, 0.18f to 0.18f
+                0f to 0f,
+                0.18f to 0f,
+                0f to 0.18f,
+                0.18f to 0.18f
             )
 
             for (player in 0 until playerCount) {
@@ -507,22 +667,38 @@ class MainActivity : Activity() {
                     val (r, c) = tokenPosition(player, t)
                     val (dr, dc) = offsets[t]
 
-                    val x = boardLeft + (c + 0.5f + dc) * cell
-                    val y = boardTop + (r + 0.5f + dr) * cell
+                    val x = left + (c + 0.5f + dc) * cell
+                    val y = top + (r + 0.5f + dr) * cell
+                    val radius = cell * 0.29f
 
-                    p.color = colors[player]
-                    canvas.drawCircle(x, y, cell * 0.31f, p)
+                    val isLegal = pendingRoll &&
+                        turn == player &&
+                        t in legalTokens(player, dice)
 
-                    p.color = Color.WHITE
-                    p.style = Paint.Style.STROKE
-                    p.strokeWidth = 2f
-                    canvas.drawCircle(x, y, cell * 0.31f, p)
-                    p.style = Paint.Style.FILL
+                    if (isLegal) {
+                        paint.color = gold
+                        canvas.drawCircle(x, y, radius * 1.35f, paint)
+                    }
 
-                    p.textAlign = Paint.Align.CENTER
-                    p.textSize = cell * 0.32f
+                    paint.color = colors[player]
+                    canvas.drawCircle(x, y, radius, paint)
+
+                    paint.color = Color.WHITE
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = 2f
+                    canvas.drawCircle(x, y, radius, paint)
+                    paint.style = Paint.Style.FILL
+
+                    paint.color = Color.WHITE
+                    paint.textAlign = Paint.Align.CENTER
+                    paint.textSize = cell * 0.32f
+                    paint.typeface = Typeface.DEFAULT_BOLD
+
                     canvas.drawText(
-                        "♟", x, y + cell * 0.12f, p
+                        "♟",
+                        x,
+                        y + cell * 0.12f,
+                        paint
                     )
                 }
             }
@@ -530,17 +706,18 @@ class MainActivity : Activity() {
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
             if (event.action != MotionEvent.ACTION_DOWN) return true
-            if (!pendingRoll || gameOver || (vsComputer && turn == 1)) return true
+            if (!pendingRoll || gameOver) return true
+            if (vsComputer && turn == 1) return true
 
             var best = -1
             var bestDistance = Float.MAX_VALUE
 
-            for (t in 0..3) {
-                if (t !in legalTokens(turn, dice)) continue
-
+            for (t in legalTokens(turn, dice)) {
                 val (r, c) = tokenPosition(turn, t)
-                val x = boardLeft + (c + 0.5f) * cell
-                val y = boardTop + (r + 0.5f) * cell
+
+                val x = left + (c + 0.5f) * cell
+                val y = top + (r + 0.5f) * cell
+
                 val distance = hypot(event.x - x, event.y - y)
 
                 if (distance < bestDistance) {
@@ -549,13 +726,19 @@ class MainActivity : Activity() {
                 }
             }
 
-            if (best >= 0 && bestDistance < cell * 0.8f) {
+            if (best >= 0 && bestDistance < cell * 0.9f) {
                 moveToken(best)
             } else {
-                status.text = "TAP ONE OF YOUR HIGHLIGHTED TOKENS"
+                status.text = "TAP YOUR HIGHLIGHTED TOKEN"
             }
 
             return true
         }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        tone.release()
+        super.onDestroy()
     }
 }
