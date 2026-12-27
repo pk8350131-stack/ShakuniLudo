@@ -305,7 +305,45 @@ class MainActivity : Activity() {
             turn = (turn + 1) % players
         }
 
-        statusText.text = "PLAYER ${turn + 1} TURN"
+        statusText.text =
+            if (computer && turn == 1) "🤖 SHAKUNI AI TURN"
+            else "PLAYER ${turn + 1} TURN"
+
+        if (computer && turn == 1) {
+            runComputerTurn()
+        }
+    }
+
+    private fun runComputerTurn() {
+        if (!computer || turn != 1) return
+
+        statusText.text = "🤖 SHAKUNI AI THINKING..."
+
+        Handler(Looper.getMainLooper()).postDelayed({
+            dice = Random.nextInt(1, 7)
+            diceText.text = "🎲 $dice"
+
+            if (moves[1] == -1 && dice != 6) {
+                turn = 0
+            } else {
+                moves[1] = if (moves[1] == -1) 0
+                else (moves[1] + dice).coerceAtMost(51)
+
+                board.invalidate()
+
+                if (moves[1] >= 51) {
+                    statusText.text = "SHAKUNI AI WINS!"
+                    return@postDelayed
+                }
+
+                if (dice != 6) turn = 0
+            }
+
+            statusText.text =
+                if (turn == 0) "PLAYER 1 TURN" else "AI TURN"
+
+            if (turn == 1) runComputerTurn()
+        }, 1000)
     }
 
     inner class BoardView : View(this@MainActivity) {
