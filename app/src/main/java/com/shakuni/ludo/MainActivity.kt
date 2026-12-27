@@ -320,27 +320,42 @@ class MainActivity : Activity() {
         statusText.text = "🤖 SHAKUNI AI THINKING..."
 
         Handler(Looper.getMainLooper()).postDelayed({
+            if (!computer || turn != 1) return@postDelayed
+
             dice = Random.nextInt(1, 7)
             diceText.text = "🎲 $dice"
 
-            if (moves[1] == -1 && dice != 6) {
-                turn = 0
+            if (moves[1] == -1) {
+                if (dice == 6) {
+                    moves[1] = 0
+                } else {
+                    turn = 0
+                }
             } else {
-                moves[1] = if (moves[1] == -1) 0
-                else (moves[1] + dice).coerceAtMost(51)
+                val remaining = 51 - moves[1]
 
-                board.invalidate()
+                if (dice <= remaining) {
+                    moves[1] += dice
+                }
 
                 if (moves[1] >= 51) {
-                    statusText.text = "SHAKUNI AI WINS!"
+                    board.invalidate()
+                    statusText.text = "👑 SHAKUNI AI WINS!"
+                    Toast.makeText(
+                        this,
+                        "SHAKUNI AI WINS!",
+                        Toast.LENGTH_LONG
+                    ).show()
                     return@postDelayed
                 }
 
                 if (dice != 6) turn = 0
             }
 
+            board.invalidate()
+
             statusText.text =
-                if (turn == 0) "PLAYER 1 TURN" else "AI TURN"
+                if (turn == 0) "PLAYER 1 TURN" else "🤖 SHAKUNI AI TURN"
 
             if (turn == 1) runComputerTurn()
         }, 1000)
