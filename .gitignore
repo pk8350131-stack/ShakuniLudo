@@ -4,3 +4,4 @@ build/
 local.properties
 gradle-8.10.2/
 gradle-8.10.2-bin.zip
+app_backup/
