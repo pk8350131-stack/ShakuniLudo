@@ -321,8 +321,9 @@ class MainActivity : Activity() {
                 pendingRoll = false
                 computerThinking = false
 
-                if (dice != 6) nextTurn()
-                else {
+                if (dice != 6) {
+                    nextTurn()
+                } else {
                     updateStatus()
                     startComputerTurn()
                 }
@@ -331,9 +332,9 @@ class MainActivity : Activity() {
 
             val chosen = legal.maxByOrNull { token ->
                 val step = tokens[1][token]
-                var score = if (step == -1) 20 else step.toDouble()
+                var score: Double = if (step == -1) 20.0 else step.toDouble()
 
-                if (step >= 0 && step + dice == 56) score += 1000
+                if (step >= 0 && step + dice == 56) score += 1000.0
 
                 val nextStep = if (step == -1) 0 else step + dice
 
@@ -344,7 +345,9 @@ class MainActivity : Activity() {
                             val enemy = tokens[0][t]
                             if (enemy in 0..50 &&
                                 (starts[0] + enemy) % 52 == landing
-                            ) score += 500
+                            ) {
+                                score += 500.0
+                            }
                         }
                     }
                 }
