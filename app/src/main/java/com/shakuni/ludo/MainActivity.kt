@@ -26,6 +26,10 @@ class MainActivity : Activity() {
     private var players = 4
     private var computer = false
     private var soundOn = true
+    private var shakuniEnabled = false
+    private var chosenDice = 6
+    private lateinit var shakuniToggle: TextView
+    private lateinit var shakuniNumber: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -238,6 +242,19 @@ class MainActivity : Activity() {
         diceText = text("🎲  $dice", 34f, gold)
         root.addView(diceText)
 
+        shakuniToggle = button("♛ SHAKUNI PLAN: OFF") {
+            shakuniEnabled = !shakuniEnabled
+            shakuniToggle.text =
+                "♛ SHAKUNI PLAN: ${if (shakuniEnabled) "ON" else "OFF"}"
+        }
+        root.addView(shakuniToggle, marginParams())
+
+        shakuniNumber = button("MY DICE NUMBER: 6") {
+            chosenDice = chosenDice % 6 + 1
+            shakuniNumber.text = "MY DICE NUMBER: $chosenDice"
+        }
+        root.addView(shakuniNumber, marginParams())
+
         root.addView(button("ROLL DICE") {
             rollDice()
         }, marginParams())
@@ -254,7 +271,7 @@ class MainActivity : Activity() {
     }
 
     private fun rollDice() {
-        dice = Random.nextInt(1, 7)
+        dice = if (shakuniEnabled && turn == 0) chosenDice else Random.nextInt(1, 7)
         diceText.text = "🎲  $dice"
 
         statusText.text =
