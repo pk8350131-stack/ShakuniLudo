@@ -1,5 +1,3 @@
-
-cat > app/src/main/java/com/shakuni/ludo/MainActivity.kt
 package com.shakuni.ludo
 
 import android.app.Activity
