@@ -1,126 +1,144 @@
+
+cat > app/src/main/java/com/shakuni/ludo/MainActivity.kt
 package com.shakuni.ludo
 
 import android.app.Activity
 import android.os.Bundle
 import android.graphics.*
-import android.view.Gravity
-import android.view.View
+import android.view.*
 import android.widget.*
 import kotlin.random.Random
 
 class MainActivity : Activity() {
 
+    private val gold = Color.rgb(225, 180, 75)
+    private val bg = Color.rgb(15, 13, 25)
     private val colors = intArrayOf(
         Color.RED, Color.GREEN, Color.YELLOW, Color.BLUE
     )
-
     private val names = arrayOf("RED", "GREEN", "YELLOW", "BLUE")
-    private val positions = Array(4) { IntArray(4) { -1 } }
+    private val tokens = Array(4) { IntArray(4) { -1 } }
 
     private var player = 0
     private var dice = 1
     private var rolled = false
 
-    private lateinit var diceText: TextView
+    private lateinit var board: Board
+    private lateinit var diceView: TextView
     private lateinit var status: TextView
-    private lateinit var board: LudoBoard
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val layout = LinearLayout(this)
-        layout.orientation = LinearLayout.VERTICAL
-        layout.gravity = Gravity.CENTER
-        layout.setPadding(12, 16, 12, 16)
-        layout.setBackgroundColor(Color.rgb(25, 20, 45))
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.gravity = Gravity.CENTER
+        root.setPadding(16, 20, 16, 20)
+        root.setBackgroundColor(bg)
 
         val title = TextView(this)
-        title.text = "SHAKUNI LUDO"
-        title.textSize = 30f
-        title.setTextColor(Color.WHITE)
+        title.text = "♛ SHAKUNI LUDO ♛"
+        title.textSize = 29f
+        title.setTextColor(gold)
         title.gravity = Gravity.CENTER
+        title.setPadding(0, 15, 0, 15)
+
+        val subtitle = TextView(this)
+        subtitle.text = "ROYAL EDITION"
+        subtitle.textSize = 13f
+        subtitle.setTextColor(Color.WHITE)
+        subtitle.gravity = Gravity.CENTER
 
         status = TextView(this)
         status.textSize = 18f
+        status.setTextColor(gold)
         status.gravity = Gravity.CENTER
-        status.setTextColor(Color.WHITE)
+        status.setPadding(0, 20, 0, 10)
 
-        diceText = TextView(this)
-        diceText.text = "🎲 1"
-        diceText.textSize = 42f
-        diceText.gravity = Gravity.CENTER
-        diceText.setTextColor(Color.WHITE)
+        board = Board()
+        board.setOnClickListener { moveToken() }
 
-        board = LudoBoard()
-        board.setOnClickListener {
-            moveToken()
-        }
+        diceView = TextView(this)
+        diceView.text = "🎲 1"
+        diceView.textSize = 48f
+        diceView.gravity = Gravity.CENTER
+        diceView.setTextColor(gold)
 
-        val rollButton = Button(this)
-        rollButton.text = "ROLL DICE"
-        rollButton.setOnClickListener {
+        val roll = Button(this)
+        roll.text = "ROLL DICE"
+        roll.setTextColor(Color.BLACK)
+        roll.setBackgroundColor(gold)
+        roll.textSize = 18f
+
+        roll.setOnClickListener {
             if (!rolled) {
                 dice = Random.nextInt(1, 7)
-                diceText.text = "🎲 $dice"
+                diceView.text = "🎲 $dice"
                 rolled = true
-                status.text = "${names[player]}: Tap board to move"
+                status.text = "${names[player]} - SELECT TOKEN"
             }
         }
 
-        val moveButton = Button(this)
-        moveButton.text = "MOVE TOKEN"
-        moveButton.setOnClickListener {
-            moveToken()
-        }
+        val hint = TextView(this)
+        hint.text = "ROLL DICE  •  TAP BOARD TO MOVE"
+        hint.textSize = 12f
+        hint.setTextColor(Color.WHITE)
+        hint.gravity = Gravity.CENTER
 
-        layout.addView(title)
-        layout.addView(status)
+        root.addView(title)
+        root.addView(subtitle)
+        root.addView(status)
 
-        layout.addView(
+        root.addView(
             board,
             LinearLayout.LayoutParams(
                 -1, 0, 1f
             )
         )
 
-        layout.addView(diceText)
-        layout.addView(rollButton)
-        layout.addView(moveButton)
+        root.addView(diceView)
+        root.addView(roll)
+        root.addView(hint)
 
-        setContentView(layout)
+        setContentView(root)
         updateStatus()
     }
 
     private fun moveToken() {
         if (!rolled) {
-            status.text = "First roll the dice!"
+            status.text = "ROLL THE DICE FIRST"
             return
         }
 
-        val tokens = positions[player]
-        var index = tokens.indexOfFirst { it == -1 }
+        val available = tokens[player].indices.filter {
+            tokens[player][it] < 0
+        }
 
-        if (index != -1) {
-            if (dice == 6) {
-                tokens[index] = 0
-            } else {
-                status.text = "Need 6 to start a token!"
+        val index = if (available.isNotEmpty()) {
+            if (dice != 6) {
+                status.text = "NEED 6 TO START"
                 nextTurn()
                 return
             }
+            available.first()
         } else {
-            index = 0
-            tokens[index] += dice
-
-            if (tokens[index] >= 52) {
-                tokens[index] = 52
+            tokens[player].indices.firstOrNull {
+                tokens[player][it] < 52
+            } ?: run {
+                status.text = "ALL TOKENS FINISHED"
+                nextTurn()
+                return
             }
         }
 
+        tokens[player][index] =
+            if (tokens[player][index] < 0) 0
+            else (tokens[player][index] + dice).coerceAtMost(52)
+
         board.invalidate()
 
-        if (tokens.all { it == 52 }) {
-            status.text = "${names[player]} WINS!"
+        if (tokens[player].all { it == 52 }) {
+            status.text = "♛ ${names[player]} WINS! ♛"
             rolled = false
             return
         }
@@ -130,9 +148,7 @@ class MainActivity : Activity() {
 
     private fun nextTurn() {
         rolled = false
-        if (dice != 6) {
-            player = (player + 1) % 4
-        }
+        if (dice != 6) player = (player + 1) % 4
         updateStatus()
     }
 
@@ -140,107 +156,117 @@ class MainActivity : Activity() {
         status.text = "${names[player]} PLAYER TURN"
     }
 
-    inner class LudoBoard : View(this@MainActivity) {
+    inner class Board : View(this@MainActivity) {
 
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-        private val track = ArrayList<Pair<Int, Int>>().apply {
-            for (x in 0..13) add(x to 0)
-            for (y in 1..13) add(13 to y)
-            for (x in 12 downTo 0) add(x to 13)
-            for (y in 12 downTo 1) add(0 to y)
-        }
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
 
-            val cell = minOf(width, height) / 15f
-            val left = (width - cell * 15) / 2f
-            val top = (height - cell * 15) / 2f
+            val size = minOf(width, height) / 15f
+            val ox = (width - size * 15) / 2
+            val oy = (height - size * 15) / 2
 
-            fun square(x: Int, y: Int, color: Int) {
-                paint.color = color
+            fun cell(x: Int, y: Int, color: Int) {
+                p.color = color
+                p.style = Paint.Style.FILL
                 canvas.drawRect(
-                    left + x * cell,
-                    top + y * cell,
-                    left + (x + 1) * cell,
-                    top + (y + 1) * cell,
-                    paint
+                    ox + x * size, oy + y * size,
+                    ox + (x + 1) * size, oy + (y + 1) * size, p
                 )
-                paint.color = Color.BLACK
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 1f
+                p.color = gold
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 1.5f
                 canvas.drawRect(
-                    left + x * cell,
-                    top + y * cell,
-                    left + (x + 1) * cell,
-                    top + (y + 1) * cell,
-                    paint
+                    ox + x * size, oy + y * size,
+                    ox + (x + 1) * size, oy + (y + 1) * size, p
                 )
-                paint.style = Paint.Style.FILL
+                p.style = Paint.Style.FILL
             }
 
             for (y in 0..14) {
                 for (x in 0..14) {
-                    square(x, y, Color.WHITE)
+                    cell(x, y, Color.rgb(35, 31, 48))
                 }
             }
 
-            val zones = listOf(
-                Triple(0, 0, colors[0]),
-                Triple(9, 0, colors[1]),
-                Triple(0, 9, colors[2]),
-                Triple(9, 9, colors[3])
+            val zones = arrayOf(
+                intArrayOf(0, 0), intArrayOf(9, 0),
+                intArrayOf(0, 9), intArrayOf(9, 9)
             )
 
-            for ((x, y, color) in zones) {
+            for (i in 0..3) {
+                val x = zones[i][0]
+                val y = zones[i][1]
+
                 for (dy in 0..5) {
                     for (dx in 0..5) {
-                        square(x + dx, y + dy, color)
+                        cell(x + dx, y + dy, colors[i])
                     }
                 }
+
+                p.color = Color.WHITE
+                canvas.drawCircle(
+                    ox + (x + 3) * size,
+                    oy + (y + 3) * size,
+                    size * 1.8f, p
+                )
             }
 
-            for ((x, y) in track) {
-                square(x, y, Color.LTGRAY)
+            val path = ArrayList<Pair<Int, Int>>()
+
+            for (x in 6..8) path.add(x to 1)
+            for (y in 2..6) path.add(8 to y)
+            for (x in 9..13) path.add(x to 6)
+            for (y in 7..8) path.add(13 to y)
+            for (x in 12 downTo 8) path.add(x to 8)
+            for (y in 9..13) path.add(8 to y)
+            for (x in 7 downTo 6) path.add(x to 13)
+            for (y in 12 downTo 8) path.add(6 to y)
+            for (x in 5 downTo 1) path.add(x to 8)
+            for (y in 7 downTo 6) path.add(1 to y)
+            for (x in 2..6) path.add(x to 6)
+            for (y in 5 downTo 1) path.add(6 to y)
+
+            for ((x, y) in path) {
+                cell(x, y, Color.rgb(95, 75, 45))
             }
 
-            square(6, 6, colors[0])
-            square(7, 6, colors[1])
-            square(6, 7, colors[2])
-            square(7, 7, colors[3])
+            cell(7, 7, gold)
 
-            for (p in 0..3) {
-                for (t in 0..3) {
-                    val pos = positions[p][t]
+            for (i in 0..3) {
+                for (j in 0..3) {
+                    val pos = tokens[i][j]
+
                     val point = if (pos < 0) {
-                        val baseX = if (p == 0 || p == 2) 2 else 11
-                        val baseY = if (p == 0 || p == 1) 2 else 11
+                        val bx = zones[i][0]
+                        val by = zones[i][1]
                         val offsets = arrayOf(
-                            0 to 0, 2 to 0, 0 to 2, 2 to 2
+                            1 to 1, 4 to 1, 1 to 4, 4 to 4
                         )
-                        (baseX + offsets[t].first) to
-                            (baseY + offsets[t].second)
+                        (bx + offsets[j].first) to
+                            (by + offsets[j].second)
                     } else {
-                        track[(pos % 52 + p * 13) % 52]
+                        path[pos % path.size]
                     }
 
-                    paint.color = colors[p]
+                    p.color = colors[i]
+                    p.style = Paint.Style.FILL
                     canvas.drawCircle(
-                        left + (point.first + 0.5f) * cell,
-                        top + (point.second + 0.5f) * cell,
-                        cell * 0.32f,
-                        paint
+                        ox + (point.first + 0.5f) * size,
+                        oy + (point.second + 0.5f) * size,
+                        size * 0.34f, p
                     )
-                    paint.color = Color.BLACK
-                    paint.style = Paint.Style.STROKE
+
+                    p.color = gold
+                    p.style = Paint.Style.STROKE
+                    p.strokeWidth = 3f
                     canvas.drawCircle(
-                        left + (point.first + 0.5f) * cell,
-                        top + (point.second + 0.5f) * cell,
-                        cell * 0.32f,
-                        paint
+                        ox + (point.first + 0.5f) * size,
+                        oy + (point.second + 0.5f) * size,
+                        size * 0.34f, p
                     )
-                    paint.style = Paint.Style.FILL
+                    p.style = Paint.Style.FILL
                 }
             }
         }
