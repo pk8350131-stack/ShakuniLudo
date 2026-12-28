@@ -55,7 +55,7 @@ class MainActivity : Activity() {
     private lateinit var diceLabel: TextView
     private lateinit var board: BoardView
     private lateinit var shakuniButton: TextView
-    private lateinit var rollButton: TextView
+    private var playerDiceButtons = arrayOfNulls<TextView>(4)
 
     private val handler = Handler(Looper.getMainLooper())
     private val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 55)
@@ -225,10 +225,40 @@ class MainActivity : Activity() {
             text("SELECT YOUR DICE NUMBER • PLAYER RED", 10f, gold)
         )
 
-        rollButton = button("🎲  ROLL RED DICE") {
-            rollDice()
+        playerDiceButtons = arrayOfNulls(4)
+
+        for (rowStart in 0 until playerCount step 2) {
+            val diceRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+
+            for (player in rowStart until minOf(rowStart + 2, playerCount)) {
+                val control = button("🎲 ${names[player]} DICE") {
+                    if (turn == player && !(vsComputer && player == 1)) {
+                        rollDice()
+                    }
+                }
+
+                control.setTextColor(colors[player])
+                control.background = GradientDrawable().apply {
+                    cornerRadius = 16f
+                    setColor(panel)
+                    setStroke(3, colors[player])
+                }
+
+                playerDiceButtons[player] = control
+
+                diceRow.addView(
+                    control,
+                    LinearLayout.LayoutParams(0, 54, 1f).apply {
+                        setMargins(4, 3, 4, 3)
+                    }
+                )
+            }
+
+            layout.addView(diceRow, params())
         }
-        layout.addView(rollButton, params())
 
         layout.addView(button("⌂  HOME") {
             handler.removeCallbacksAndMessages(null)
@@ -291,6 +321,10 @@ class MainActivity : Activity() {
         }
 
         pendingRoll = true
+        for (control in playerDiceButtons) {
+            control?.isEnabled = false
+            control?.alpha = 0.45f
+        }
         diceLabel.text = "🎲  $dice"
         diceLabel.animate()
             .rotationBy(360f)
@@ -410,17 +444,21 @@ class MainActivity : Activity() {
             "♛ ${names[turn]} PLAYER TURN ♛"
         }
 
-        rollButton.text = if (vsComputer && turn == 1) {
-            "🤖 SHAKUNI AI PLAYING"
-        } else {
-            "🎲 ROLL ${names[turn]} DICE"
+        for (player in 0 until playerCount) {
+            val control = playerDiceButtons[player] ?: continue
+            val active = player == turn &&
+                !gameOver && !pendingRoll && !computerThinking &&
+                !(vsComputer && player == 1)
+
+            control.isEnabled = active
+            control.alpha = if (active) 1f else 0.45f
+
+            control.text = if (vsComputer && player == 1) {
+                "🤖 SHAKUNI AI"
+            } else {
+                "🎲 ${names[player]} DICE"
+            }
         }
-
-        rollButton.isEnabled =
-            !gameOver && !pendingRoll && !computerThinking &&
-            !(vsComputer && turn == 1)
-
-        rollButton.alpha = if (rollButton.isEnabled) 1f else 0.55f
     }
 
     private fun startComputerTurn() {
