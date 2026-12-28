@@ -55,6 +55,7 @@ class MainActivity : Activity() {
     private lateinit var diceLabel: TextView
     private lateinit var board: BoardView
     private lateinit var shakuniButton: TextView
+    private lateinit var rollButton: TextView
 
     private val handler = Handler(Looper.getMainLooper())
     private val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 55)
@@ -224,9 +225,10 @@ class MainActivity : Activity() {
             text("SELECT YOUR DICE NUMBER • PLAYER RED", 10f, gold)
         )
 
-        layout.addView(button("🎲  ROLL DICE") {
+        rollButton = button("🎲  ROLL RED DICE") {
             rollDice()
-        }, params())
+        }
+        layout.addView(rollButton, params())
 
         layout.addView(button("⌂  HOME") {
             handler.removeCallbacksAndMessages(null)
@@ -405,8 +407,20 @@ class MainActivity : Activity() {
         status.text = if (vsComputer && turn == 1) {
             "🤖 SHAKUNI AI TURN"
         } else {
-            "${names[turn]} PLAYER TURN"
+            "♛ ${names[turn]} PLAYER TURN ♛"
         }
+
+        rollButton.text = if (vsComputer && turn == 1) {
+            "🤖 SHAKUNI AI PLAYING"
+        } else {
+            "🎲 ROLL ${names[turn]} DICE"
+        }
+
+        rollButton.isEnabled =
+            !gameOver && !pendingRoll && !computerThinking &&
+            !(vsComputer && turn == 1)
+
+        rollButton.alpha = if (rollButton.isEnabled) 1f else 0.55f
     }
 
     private fun startComputerTurn() {
@@ -640,8 +654,24 @@ class MainActivity : Activity() {
             val cx = left + 7.5f * cell
             val cy = top + 7.5f * cell
 
-            paint.color = gold
+            paint.color = Color.argb(100, 0, 0, 0)
+            canvas.drawCircle(cx, cy + cell * 0.12f, cell * 1.5f, paint)
+
+            paint.shader = LinearGradient(
+                cx - cell,
+                cy - cell,
+                cx + cell,
+                cy + cell,
+                intArrayOf(
+                    Color.rgb(255, 231, 160),
+                    gold,
+                    Color.rgb(125, 77, 25)
+                ),
+                null,
+                Shader.TileMode.CLAMP
+            )
             canvas.drawCircle(cx, cy, cell * 1.45f, paint)
+            paint.shader = null
 
             paint.color = Color.rgb(30, 23, 32)
             canvas.drawCircle(cx, cy, cell * 1.25f, paint)
@@ -680,8 +710,29 @@ class MainActivity : Activity() {
                         canvas.drawCircle(x, y, radius * 1.35f, paint)
                     }
 
-                    paint.color = colors[player]
+                    // Premium token shadow
+                    paint.color = Color.argb(100, 0, 0, 0)
+                    canvas.drawCircle(
+                        x + cell * 0.07f,
+                        y + cell * 0.09f,
+                        radius * 1.12f,
+                        paint
+                    )
+
+                    paint.shader = RadialGradient(
+                        x - radius * 0.3f,
+                        y - radius * 0.35f,
+                        radius * 1.5f,
+                        intArrayOf(
+                            Color.WHITE,
+                            colors[player],
+                            Color.rgb(35, 25, 25)
+                        ),
+                        null,
+                        Shader.TileMode.CLAMP
+                    )
                     canvas.drawCircle(x, y, radius, paint)
+                    paint.shader = null
 
                     paint.color = Color.WHITE
                     paint.style = Paint.Style.STROKE
