@@ -553,21 +553,38 @@ class MainActivity : Activity() {
             for (i in track.indices) {
                 val (r, c) = track[i]
 
-                paint.color = when {
-                    i in safe -> Color.rgb(244, 205, 112)
-                    i in 0..12 -> Color.rgb(255, 224, 224)
-                    i in 13..25 -> Color.rgb(220, 250, 225)
-                    i in 26..38 -> Color.rgb(220, 230, 255)
-                    else -> Color.rgb(255, 242, 205)
+                val tileColor = when {
+                    i in safe -> Color.rgb(226, 177, 76)
+                    i in 0..12 -> Color.rgb(125, 43, 55)
+                    i in 13..25 -> Color.rgb(32, 112, 72)
+                    i in 26..38 -> Color.rgb(43, 72, 145)
+                    else -> Color.rgb(157, 111, 34)
                 }
 
-                canvas.drawRect(
+                paint.shader = LinearGradient(
                     left + c * cell,
                     top + r * cell,
                     left + (c + 1) * cell,
                     top + (r + 1) * cell,
+                    intArrayOf(
+                        Color.rgb(250, 226, 170),
+                        tileColor,
+                        Color.rgb(35, 27, 35)
+                    ),
+                    null,
+                    Shader.TileMode.CLAMP
+                )
+
+                canvas.drawRoundRect(
+                    left + c * cell + 1,
+                    top + r * cell + 1,
+                    left + (c + 1) * cell - 1,
+                    top + (r + 1) * cell - 1,
+                    cell * 0.10f,
+                    cell * 0.10f,
                     paint
                 )
+                paint.shader = null
 
                 paint.color = Color.rgb(95, 85, 85)
                 paint.style = Paint.Style.STROKE
@@ -619,14 +636,27 @@ class MainActivity : Activity() {
             col: Int,
             color: Int
         ) {
-            paint.color = color
+            paint.shader = LinearGradient(
+                left + col * cell,
+                top + row * cell,
+                left + (col + 4) * cell,
+                top + (row + 4) * cell,
+                intArrayOf(
+                    Color.WHITE,
+                    color,
+                    Color.rgb(35, 25, 35)
+                ),
+                null,
+                Shader.TileMode.CLAMP
+            )
             canvas.drawRoundRect(
                 left + col * cell,
                 top + row * cell,
                 left + (col + 4) * cell,
                 top + (row + 4) * cell,
-                10f, 10f, paint
+                14f, 14f, paint
             )
+            paint.shader = null
 
             paint.color = Color.rgb(247, 240, 220)
             canvas.drawRoundRect(
