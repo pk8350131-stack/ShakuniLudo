@@ -244,7 +244,7 @@ class MainActivity : Activity() {
                 control.background = GradientDrawable().apply {
                     cornerRadius = 16f
                     setColor(panel)
-                    setStroke(3, colors[player])
+                    setStroke(3, this@MainActivity.colors[player])
                 }
 
                 playerDiceButtons[player] = control
